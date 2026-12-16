@@ -57,6 +57,10 @@ li .t small{display:block;color:var(--mut);font-size:13px}
 li button{min-width:44px;min-height:44px;border:0;background:none;color:var(--mut);font-size:16px;cursor:pointer}
 .aviso{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.rt{grid-template-columns:repeat(4,minmax(0,1fr))}.rt .seg{min-height:52px}
+.tag{background:var(--ink);color:var(--bg);border-radius:6px;padding:1px 6px;font-size:12px;font-weight:600}
+li.rec{background:var(--card);border-radius:10px;padding-inline:6px}
+.sub3{font:800 19px/1.1 "Sofia Sans Condensed",sans-serif;margin:18px 0 6px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:13px}
@@ -96,6 +100,22 @@ td.r{font-weight:700;color:var(--acc)}
 </div>
 <button id="guardar" disabled>Elige tanque y turno</button>
 <div id="msg" role="status"></div>
+<h2>Recarga de GLP</h2>
+<p class="aviso">Cuando llega el camión: elige el tanque y anota el nivel antes y después (máx. 80%).</p>
+<div class="turnos rt" role="group" aria-label="Tanque recargado" id="rtq"></div>
+<div class="dos">
+<div><label for="rantes">Nivel antes (%)</label><input type="number" id="rantes" inputmode="decimal" min="0" max="80" step="1" placeholder="0 a 80"></div>
+<div><label for="rdesp">Nivel después (%)</label><input type="number" id="rdesp" inputmode="decimal" min="0" max="80" step="1" placeholder="máx. 80"></div>
+<div><label for="rguia">Galones de la guía</label><input type="number" id="rguia" inputmode="decimal" min="0" step="any" placeholder="opcional"></div>
+<div><label for="rhora">Hora</label><input type="time" id="rhora"></div>
+<div><label for="rfecha">Fecha</label><input type="date" id="rfecha"></div>
+<div><label for="rnota">Nota</label><input id="rnota" placeholder="Ej.: proveedor"></div>
+</div>
+<div class="calc" id="rcalc"></div>
+<button id="rguardar" class="seg" style="width:100%;margin-top:10px">Guardar recarga</button>
+<div id="rmsg" role="status" class="calc"></div>
+<h3 class="sub3">Recargas del mes</h3>
+<div id="rmes"></div>
 <h2 id="hoyt">Hoy por turno</h2>
 <div id="hoy"></div>
 <h2>Agua en discos</h2>
@@ -113,7 +133,7 @@ td.r{font-weight:700;color:var(--acc)}
 <h2>Usos por tanque · últimos 30 días</h2>
 <div id="barras"></div>
 <h2>Exportar a Excel</h2>
-<p class="aviso">Descarga un Excel con 3 hojas: Usos GLP, Agua y Relación por día.</p>
+<p class="aviso">Descarga un Excel con 4 hojas: Usos GLP, Agua, Relación por día y Recargas.</p>
 <button id="excel" class="seg" style="width:100%">Descargar Excel</button>
 <div id="emsg" role="status" class="calc"></div>
 <h2>Historial</h2>
@@ -132,7 +152,9 @@ const tn=t=>/^\d$/.test(String(t))?'Turno '+t:String(t);
 $('fecha').value=hoy();
 const MAX=80,GAL=10;// 1% = 10 gal; 80% = 800 gal
 const num=v=>{const x=parseFloat(v);return isNaN(x)?null:x};
-const nivel=n=>{const r=rows.find(r=>r.tanque===n&&r.fin!=null);return r?r.fin:null};
+let recs=[],rsel=null;
+const nivel=n=>{const u=rows.find(r=>r.tanque===n&&r.fin!=null),c=recs.find(r=>r.tanque===n);
+ if(c&&(!u||c.creado>u.creado))return c.despues;return u?u.fin:null};
 const tanque=(n,p)=>{const H=56,y0=12,h=p==null?0:H*Math.min(p,100)/100;
  return `<svg viewBox="0 0 160 92" aria-hidden="true"><defs><clipPath id="k${n}"><rect x="8" y="${y0}" width="144" height="${H}" rx="28"/></clipPath></defs>
 <path d="M30 66h22l4 22H26zM108 66h22l4 22h-30z" fill="#6b605b"/>
@@ -162,7 +184,11 @@ function pintar(){
  const lim=new Date();lim.setDate(lim.getDate()-29);const desde=ymd(lim);
  const gal=T.map(n=>rows.filter(r=>r.tanque===n&&r.fecha>=desde&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0)),cnt=T.map(n=>rows.filter(r=>r.tanque===n&&r.fecha>=desde).length),mx=Math.max(1,...gal);
  $('barras').innerHTML=T.map((n,i)=>`<div class="bar"><span>GLP ${n}</span><i style="width:${gal[i]/mx*100}%;background:${COL[n]}"></i><span>${Math.round(gal[i])}</span></div>`).join('')+`<p class="aviso">Galones consumidos (con nivel inicial y final). Usos: ${T.map((n,i)=>'T'+n+' '+cnt[i]).join(' · ')}</p>`;
- $('hist').innerHTML=!db?'<li class="aviso">Sin conexión. Abre la app con tu cuenta de Claude para guardar.</li>':rows.length?rows.slice(0,60).map(r=>`<li><span class="chip" style="background:${COL[r.tanque]||'#777'}">${esc(r.tanque)}</span><span class="t">Tanque ${esc(r.tanque)} · ${esc(tn(r.turno))}<small>${esc(fmt(r.fecha))}${r.ini!=null&&r.fin!=null?' · '+esc(r.ini)+'% → '+esc(r.fin)+'% = '+Math.round((r.ini-r.fin)*GAL)+' gal':r.fin!=null?' · nivel '+esc(r.fin)+'%':''}${r.nota?' · '+esc(r.nota):''}</small></span><button data-del="${esc(r.id)}" aria-label="Borrar">✕</button></li>`).join(''):'<li class="aviso">Aún no hay registros.</li>';
+ const todo=[...rows.map(r=>({...r,k:'usos'})),...recs.map(r=>({...r,k:'recargas'}))].sort((a,b)=>b.creado-a.creado).slice(0,60);
+ $('hist').innerHTML=!db?'<li class="aviso">Sin conexión. Abre la app con tu cuenta de Claude para guardar.</li>':todo.length?todo.map(r=>r.k==='recargas'
+  ?`<li class="rec"><span class="chip" style="background:${COL[r.tanque]||'#777'}">${esc(r.tanque)}</span><span class="t"><span class="tag">Recarga</span> Tanque ${esc(r.tanque)} · +${Math.round((r.despues-r.antes)*GAL)} gal<small>${esc(fmt(r.fecha))}${r.hora?' '+esc(r.hora):''} · ${esc(r.antes)}% → ${esc(r.despues)}%${r.guia!=null?' · guía '+esc(r.guia)+' gal':''}${r.nota?' · '+esc(r.nota):''}</small></span><button data-del="recargas/${esc(r.id)}" aria-label="Borrar">✕</button></li>`
+  :`<li><span class="chip" style="background:${COL[r.tanque]||'#777'}">${esc(r.tanque)}</span><span class="t">Tanque ${esc(r.tanque)} · ${esc(tn(r.turno))}<small>${esc(fmt(r.fecha))}${r.ini!=null&&r.fin!=null?' · '+esc(r.ini)+'% → '+esc(r.fin)+'% = '+Math.round((r.ini-r.fin)*GAL)+' gal':r.fin!=null?' · nivel '+esc(r.fin)+'%':''}${r.nota?' · '+esc(r.nota):''}</small></span><button data-del="usos/${esc(r.id)}" aria-label="Borrar">✕</button></li>`).join(''):'<li class="aviso">Aún no hay registros.</li>';
+ pintarRec();
  const g=$('guardar');g.disabled=!(db&&sel&&turno);
  g.textContent=sel&&turno?`Guardar · Tanque ${sel} · Turno ${turno}`:sel?'Ahora elige el turno':turno?'Ahora toca un tanque':'Elige tanque y turno';
 }
@@ -187,6 +213,30 @@ $('aguardar').addEventListener('click',async()=>{const m=acalc(),i=num($('aini')
  if(m==null||!db){$('amsg').textContent=db?'Completa las dos lecturas.':'Sin conexión.';return}
  try{await db.doc('agua/'+fe).set({fecha:fe,ini:i,fin:f,creado:Date.now()});$('amsg').textContent='✔ Agua guardada para el '+fmt(fe)+'.';$('aini').value='';$('afin').value=''}
  catch(x){$('amsg').textContent='No se pudo guardar.'}});
+$('rfecha').value=hoy();{const d=new Date();$('rhora').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function pintarRec(){
+ $('rtq').innerHTML=T.map(n=>`<button class="seg" data-r="${n}" aria-pressed="${rsel===n}" style="${rsel===n?'background:'+COL[n]+';border-color:'+COL[n]+';color:#fff':''}">T${n}</button>`).join('');
+ const mes=hoy().slice(0,7),g=T.map(n=>recs.filter(r=>r.tanque===n&&String(r.fecha).startsWith(mes)).reduce((s,r)=>s+(r.despues-r.antes)*GAL,0)),mx=Math.max(1,...g),tot=g.reduce((a,b)=>a+b,0);
+ $('rmes').innerHTML=T.map((n,i)=>`<div class="bar"><span>GLP ${n}</span><i style="width:${g[i]/mx*100}%;background:${COL[n]}"></i><span>${Math.round(g[i])}</span></div>`).join('')+`<p class="aviso">Total recibido este mes: <b>${Math.round(tot)} gal</b></p>`;
+ rcalc()}
+function rcalc(){const a=num($('rantes').value),d=num($('rdesp').value),gu=num($('rguia').value),c=$('rcalc');
+ if(rsel&&a==null&&d==null){const p=nivel(rsel);if(p!=null){c.textContent='Último nivel del tanque '+rsel+': '+p+'%';return null}}
+ if(a==null||d==null){c.textContent='';return null}
+ if(a<0||d<0||a>MAX||d>MAX){c.textContent='⚠ El nivel va de 0 a 80% (máx. 800 gal).';return null}
+ if(d<=a){c.textContent='⚠ El nivel después debe ser mayor que el de antes.';return null}
+ const e=Math.round((d-a)*GAL);let t='Entraron '+(d-a)+'% = '+e+' gal';
+ if(gu!=null){const df=Math.round(gu-e);t+=' · Guía '+gu+' gal · '+(df===0?'coincide':df>0?'faltan '+df+' gal en el tanque':'sobran '+(-df)+' gal en el tanque')}
+ c.textContent=t;return e}
+$('rtq').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){rsel=+b.dataset.r;const p=nivel(rsel);if(p!=null&&!$('rantes').value)$('rantes').value=p;pintarRec()}});
+['rantes','rdesp','rguia'].forEach(i=>$(i).addEventListener('input',rcalc));
+$('rguardar').addEventListener('click',async()=>{const m=$('rmsg');
+ if(!db){m.textContent='Sin conexión.';return}if(!rsel){m.textContent='Elige el tanque.';return}
+ if(rcalc()==null){m.textContent='Revisa los niveles.';return}
+ const d={tanque:rsel,antes:num($('rantes').value),despues:num($('rdesp').value),fecha:$('rfecha').value||hoy(),hora:$('rhora').value,nota:$('rnota').value.trim(),creado:Date.now()};
+ const gu=num($('rguia').value);if(gu!=null)d.guia=gu;
+ const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ try{await db.doc('recargas/'+id).set(d);m.textContent='✔ Recarga guardada: tanque '+rsel+' quedó en '+d.despues+'%.';rsel=null;['rantes','rdesp','rguia','rnota'].forEach(i=>$(i).value='');pintar()}
+ catch(x){m.textContent='No se pudo guardar.'}});
 const enClaude=!!window.claude?.use;
 if(enClaude)$('excel').textContent='Copiar datos para Excel';
 function tablas(){
@@ -194,7 +244,8 @@ function tablas(){
  const a=[...agua].sort((x,y)=>x.fecha.localeCompare(y.fecha)).map(x=>({Fecha:fmt(x.fecha),'Lectura inicial m3':x.ini,'Lectura final m3':x.fin,'Agua m3':n2(x.fin-x.ini)}));
  const fs=[...new Set([...agua.map(a=>a.fecha),...rows.map(r=>r.fecha)])].sort();
  const rel=fs.map(f=>{const x=agua.find(a=>a.fecha===f),m=x?n2(x.fin-x.ini):'',g=Math.round(glpDia(f));return{Fecha:fmt(f),'Agua m3':m,'GLP gal':g||'','gal por m3':m>0&&g>0?n2(g/m):''}});
- return{'Usos GLP':u,'Agua':a,'Relacion':rel}}
+ const rc=[...recs].sort((x,y)=>x.creado-y.creado).map(r=>({Fecha:fmt(r.fecha),Hora:r.hora||'',Tanque:r.tanque,'Nivel antes %':r.antes,'Nivel despues %':r.despues,'Gal por nivel':Math.round((r.despues-r.antes)*GAL),'Gal guia':r.guia??'','Diferencia gal':r.guia!=null?Math.round(r.guia-(r.despues-r.antes)*GAL):'',Nota:r.nota||''}));
+ return{'Usos GLP':u,'Agua':a,'Relacion':rel,'Recargas':rc}}
 const tsv=l=>l.length?[Object.keys(l[0]).join('\t'),...l.map(o=>Object.values(o).join('\t'))].join('\n'):'(sin datos)';
 function cargarXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 $('excel').addEventListener('click',async()=>{const t=tablas(),m=$('emsg');
@@ -208,7 +259,7 @@ $('excel').addEventListener('click',async()=>{const t=tablas(),m=$('emsg');
 let borrar=null;
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
  if(borrar!==b.dataset.del){borrar=b.dataset.del;b.textContent='¿Borrar?';b.style.color='var(--acc)';return}
- try{await db.doc('usos/'+borrar).delete();$('msg').textContent='Registro borrado.'}catch(x){$('msg').textContent='No se pudo borrar.'}borrar=null});
+ try{await db.doc(borrar).delete();$('msg').textContent='Registro borrado.'}catch(x){$('msg').textContent='No se pudo borrar.'}borrar=null});
 $('guardar').addEventListener('click',async()=>{
  const g=$('guardar');g.disabled=true;
  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -231,6 +282,7 @@ function localDb(){const K='tanques-glp-v1';let s;try{s=JSON.parse(localStorage.
  if(!db){pintar();return}
  db.collection('usos').orderBy('creado','desc').limit(500).onSnapshot(s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));pintar();pintarAgua()},()=>{$('hist').innerHTML='<li class="aviso">Error al leer el historial.</li>'});
  db.collection('agua').orderBy('fecha','desc').limit(120).onSnapshot(s=>{agua=s.docs.map(d=>d.data());pintarAgua()},()=>{});
+ db.collection('recargas').orderBy('creado','desc').limit(300).onSnapshot(s=>{recs=s.docs.map(d=>({id:d.id,...d.data()}));pintar()},()=>{});
  pintar();
 });
 }
