@@ -57,7 +57,12 @@ li .t small{display:block;color:var(--mut);font-size:13px}
 li button{min-width:44px;min-height:44px;border:0;background:none;color:var(--mut);font-size:16px;cursor:pointer}
 .aviso{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
-.bbc{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.6fr);gap:10px;align-items:center;margin-top:12px}
+.prods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.prods button{min-height:64px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;font:800 17px/1.1 "Sofia Sans Condensed",sans-serif;cursor:pointer;padding:6px}
+.prods button small{display:block;font:400 12px/1.3 "Instrument Sans",sans-serif;color:var(--mut)}
+.prods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.prods button[aria-pressed=true] small{color:var(--bg)}
+.mas{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}#bmas10{background:var(--ink);color:var(--bg)}
+.bbc{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.6fr);gap:10px;align-items:center;margin-top:12px}
 .bbc button{min-height:72px;border:0;border-radius:16px;font:800 26px/1 "Sofia Sans Condensed",sans-serif;cursor:pointer}
 #bmenos{background:var(--card);color:var(--ink);font-size:34px}
 #bmas{background:var(--acc);color:#fff}
@@ -78,6 +83,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:13px}
 td.r{font-weight:700;color:var(--acc)}
+#bbtab td:nth-child(3){white-space:normal;text-align:left;font-size:13px}#bbtab th{padding-inline:4px}#bbtab td{padding-inline:4px}
 @media(max-width:560px){
  h1{font-size:30px}.hero{padding:12px 12px 14px}.hero p{font-size:14px;margin-bottom:10px}main{padding:0 12px 32px}
  #tanques{gap:6px}.tq{padding:6px 2px 8px;border-radius:12px}.tq b{font-size:18px}.tq small{font-size:12px}
@@ -113,18 +119,19 @@ td.r{font-weight:700;color:var(--acc)}
 </div>
 <button id="guardar" disabled>Elige tanque y turno</button>
 <div id="msg" role="status"></div>
-<h2>Big bags por turno</h2>
-<p class="aviso">Elige el turno y toca <b>+ Big bag</b> cada vez que se llena uno. Se guarda solo.</p>
-<div class="turnos" role="group" aria-label="Turno de big bags" id="bturnos">
+<h2>Producto final por turno</h2>
+<p class="aviso">Elige el turno y el producto. Toca <b>+1</b> por cada big bag o saco lleno. Se guarda solo.</p>
+<div class="turnos" role="group" aria-label="Turno de producción" id="bturnos">
 <button class="seg" data-bt="1" aria-pressed="false">Turno 1</button>
 <button class="seg" data-bt="2" aria-pressed="false">Turno 2</button>
 <button class="seg" data-bt="3" aria-pressed="false">Turno 3</button>
 </div>
+<div class="prods" role="group" aria-label="Producto" id="bprod"></div>
 <label for="bfecha">Fecha</label><input type="date" id="bfecha">
 <div class="bbc">
-<button id="bmenos" aria-label="Quitar un big bag">−</button>
-<div><span id="bnum">0</span><small>big bags</small></div>
-<button id="bmas">+ Big bag</button>
+<button id="bmenos" aria-label="Quitar uno">−</button>
+<div><span id="bnum">0</span><small id="bunit">unidades</small></div>
+<div class="mas"><button id="bmas">+1</button><button id="bmas10">+10</button></div>
 </div>
 <div id="bicons" aria-hidden="true"></div>
 <div class="calc" id="bcalc" role="status"></div>
@@ -163,7 +170,7 @@ td.r{font-weight:700;color:var(--acc)}
 <h2>Usos por tanque · últimos 30 días</h2>
 <div id="barras"></div>
 <h2>Exportar a Excel</h2>
-<p class="aviso">Descarga un Excel con 5 hojas: Usos GLP, Agua, Relación por día, Recargas y Big bags.</p>
+<p class="aviso">Descarga un Excel con 5 hojas: Usos GLP, Agua, Relación por día, Recargas y Producción.</p>
 <button id="excel" class="seg" style="width:100%">Descargar Excel</button>
 <div id="emsg" role="status" class="calc"></div>
 <h2>Historial</h2>
@@ -235,28 +242,37 @@ $('fecha').addEventListener('change',pintar);
 ['ini','fin'].forEach(i=>$(i).addEventListener('input',()=>{calc();pintarT()}));calc();
 let agua=[],bbs=[],bt=null;$('afecha').value=hoy();$('bfecha').value=hoy();
 const glpTurno=(f,t)=>rows.filter(r=>r.fecha===f&&String(r.turno)===String(t)&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0);
-const bbDia=f=>{const l=bbs.filter(b=>b.fecha===f);return l.length?l.reduce((s,b)=>s+b.cant,0):null};
-const bag='<svg viewBox="0 0 26 30"><path d="M7 2h3v4h6V2h3v4h3l2 22H2L4 6h3z" fill="#e9e1d6" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 12h16" stroke="#ff4a1c" stroke-width="2"/></svg>';
-const bbAct=()=>{const f=$('bfecha').value||hoy(),x=bbs.find(b=>b.fecha===f&&String(b.turno)===bt);return x?x.cant:0};
-function bcalc(){const c=$('bcalc'),f=$('bfecha').value||hoy(),n=bt?bbAct():0;
- $('bnum').textContent=n;$('bmas').disabled=!bt||!db;$('bmenos').disabled=!bt||!db||n<1;
- $('bicons').innerHTML=bag.repeat(Math.min(n,60))+(n>60?'<b>+'+(n-60)+'</b>':'');
+const PR=[{k:'bb907',n:'Big bag',d:'blanco Cameron 907 kg',kg:907,u:'big bags'},{k:'s227',n:'Saco 22.7',d:'22.7 kg',kg:22.7,u:'sacos 22.7'},{k:'s25',n:'Saco 25',d:'25 kg',kg:25,u:'sacos 25'}];
+let bp='bb907';
+const cnt=(b,k)=>k==='bb907'?(b.bb907??b.cant??0):(b[k]??0);
+const kgDe=b=>PR.reduce((s,p)=>s+cnt(b,p.k)*p.kg,0);
+const tmDia=f=>{const l=bbs.filter(b=>b.fecha===f);return l.length?l.reduce((s,b)=>s+kgDe(b),0)/1000:null};
+const resumen=b=>PR.filter(p=>cnt(b,p.k)>0).map(p=>cnt(b,p.k)+' '+p.u).join(' + ')||'0';
+const icono=k=>k==='bb907'?'<svg viewBox="0 0 26 30"><path d="M7 2h3v4h6V2h3v4h3l2 22H2L4 6h3z" fill="#fff" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 12h16" stroke="#ff4a1c" stroke-width="2"/></svg>':'<svg viewBox="0 0 26 30"><path d="M5 4h16l2 24H3z" fill="'+(k==='s25'?'#e9d7b8':'#d9e4ef')+'" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 4l3 3h10l3-3" fill="none" stroke="#8a7f74"/></svg>';
+const regAct=()=>{const f=$('bfecha').value||hoy();return bbs.find(b=>b.fecha===f&&String(b.turno)===bt)};
+function bcalc(){const c=$('bcalc'),f=$('bfecha').value||hoy(),r=regAct(),n=bt&&r?cnt(r,bp):0,p=PR.find(p=>p.k===bp);
+ $('bprod').innerHTML=PR.map(x=>`<button data-p="${x.k}" aria-pressed="${x.k===bp}">${x.n}<small>${x.d}</small></button>`).join('');
+ $('bnum').textContent=n;$('bunit').textContent=p.u;
+ $('bmas').disabled=$('bmas10').disabled=!bt||!db;$('bmenos').disabled=!bt||!db||n<1;
+ $('bicons').innerHTML=icono(bp).repeat(Math.min(n,40))+(n>40?'<b>+'+(n-40)+'</b>':'');
  if(!bt){c.textContent='Primero elige el turno.';return}
- const g=glpTurno(f,bt);c.textContent='Turno '+bt+' · GLP '+Math.round(g)+' gal'+(n>0&&g>0?' · '+n2(g/n)+' gal por big bag':'')}
+ const g=glpTurno(f,bt),tm=r?kgDe(r)/1000:0;
+ c.textContent='Turno '+bt+': '+(r?resumen(r):'0')+' = '+n2(tm)+' t · GLP '+Math.round(g)+' gal'+(tm>0&&g>0?' · '+n2(g/tm)+' gal por tonelada':'')}
 function pintarBB(){
  document.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bt===bt));
  const l=[...bbs].sort((a,b)=>(b.fecha+b.turno).localeCompare(a.fecha+a.turno)).slice(0,15);
- $('bbtab').innerHTML=l.length?'<tr><th>Fecha</th><th>Turno</th><th>Big bags</th><th>GLP gal</th><th>gal/BB</th></tr>'+l.map(b=>{const g=glpTurno(b.fecha,b.turno);
-  return `<tr><td>${esc(fmt(b.fecha).slice(0,5))}</td><td>${esc(b.turno)}</td><td>${esc(b.cant)}</td><td>${g?Math.round(g):'—'}</td><td class="r">${b.cant>0&&g>0?esc(n2(g/b.cant)):'—'}</td></tr>`}).join(''):'<tr><td class="aviso">Aún no hay big bags registrados.</td></tr>';
+ $('bbtab').innerHTML=l.length?'<tr><th>Fecha</th><th>Turno</th><th>Producto</th><th>t</th><th>GLP gal</th><th>gal/t</th></tr>'+l.map(b=>{const g=glpTurno(b.fecha,b.turno),tm=kgDe(b)/1000;
+  return `<tr><td>${esc(fmt(b.fecha).slice(0,5))}</td><td>${esc(b.turno)}</td><td>${esc(resumen(b))}</td><td>${esc(n2(tm))}</td><td>${g?Math.round(g):'—'}</td><td class="r">${tm>0&&g>0?esc(n2(g/tm)):'—'}</td></tr>`}).join(''):'<tr><td class="aviso">Aún no hay producción registrada.</td></tr>';
  bcalc()}
 $('bturnos').addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b){bt=b.dataset.bt;pintarBB()}});
+$('bprod').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){bp=b.dataset.p;bcalc()}});
 $('bfecha').addEventListener('change',bcalc);
 let cola=Promise.resolve();
-function bcambiar(d){if(!bt||!db)return;const f=$('bfecha').value||hoy(),n=Math.max(0,bbAct()+d);
- const i=bbs.findIndex(b=>b.fecha===f&&String(b.turno)===bt),row={fecha:f,turno:bt,cant:n,creado:Date.now()};
- if(i>=0)bbs[i]=row;else bbs.push(row);pintarBB();pintarAgua();
+function bcambiar(d){if(!bt||!db)return;const f=$('bfecha').value||hoy(),r=regAct()||{},row={fecha:f,turno:bt,creado:Date.now()};
+ PR.forEach(p=>row[p.k]=cnt(r,p.k));row[bp]=Math.max(0,row[bp]+d);
+ const i=bbs.findIndex(b=>b.fecha===f&&String(b.turno)===bt);if(i>=0)bbs[i]=row;else bbs.push(row);pintarBB();pintarAgua();
  cola=cola.then(()=>db.doc('bigbags/'+f+'_'+row.turno).set(row)).catch(()=>{$('bcalc').textContent='⚠ No se pudo guardar. Toca otra vez.'})}
-$('bmas').addEventListener('click',()=>bcambiar(1));$('bmenos').addEventListener('click',()=>bcambiar(-1));
+$('bmas').addEventListener('click',()=>bcambiar(1));$('bmas10').addEventListener('click',()=>bcambiar(10));$('bmenos').addEventListener('click',()=>bcambiar(-1));
 const glpDia=f=>rows.filter(r=>r.fecha===f&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0);
 const n2=x=>Math.round(x*100)/100;
 function acalc(){const i=num($('aini').value),f=num($('afin').value),c=$('acalc');
@@ -265,8 +281,8 @@ function acalc(){const i=num($('aini').value),f=num($('afin').value),c=$('acalc'
  const m=f-i,g=glpDia($('afecha').value);c.textContent='Agua: '+n2(m)+' m³ · GLP del día: '+Math.round(g)+' gal'+(m>0&&g>0?' · '+n2(g/m)+' gal por m³':'');return m}
 function pintarAgua(){
  const fs=[...new Set([...agua.map(a=>a.fecha),...bbs.map(b=>b.fecha),...rows.filter(r=>r.ini!=null&&r.fin!=null).map(r=>r.fecha)])].sort().reverse().slice(0,15);
- $('rel').innerHTML=fs.length?'<tr><th>Fecha</th><th>Agua m³</th><th>GLP gal</th><th>gal/m³</th><th>Big bags</th><th>gal/BB</th></tr>'+fs.map(f=>{const a=agua.find(a=>a.fecha===f),m=a?a.fin-a.ini:null,g=glpDia(f),bb=bbDia(f);
-  return `<tr><td>${esc(fmt(f).slice(0,5))}</td><td>${m==null?'—':esc(n2(m))}</td><td>${g?Math.round(g):'—'}</td><td class="r">${m>0&&g>0?esc(n2(g/m)):'—'}</td><td>${bb==null?'—':esc(bb)}</td><td class="r">${bb>0&&g>0?esc(n2(g/bb)):'—'}</td></tr>`}).join(''):'<tr><td class="aviso">Aún no hay datos de agua ni de GLP.</td></tr>';
+ $('rel').innerHTML=fs.length?'<tr><th>Fecha</th><th>Agua m³</th><th>GLP gal</th><th>gal/m³</th><th>Prod. t</th><th>gal/t</th></tr>'+fs.map(f=>{const a=agua.find(a=>a.fecha===f),m=a?a.fin-a.ini:null,g=glpDia(f),bb=tmDia(f);
+  return `<tr><td>${esc(fmt(f).slice(0,5))}</td><td>${m==null?'—':esc(n2(m))}</td><td>${g?Math.round(g):'—'}</td><td class="r">${m>0&&g>0?esc(n2(g/m)):'—'}</td><td>${bb==null?'—':esc(n2(bb))}</td><td class="r">${bb>0&&g>0?esc(n2(g/bb)):'—'}</td></tr>`}).join(''):'<tr><td class="aviso">Aún no hay datos de agua ni de GLP.</td></tr>';
  acalc()}
 ['aini','afin'].forEach(i=>$(i).addEventListener('input',acalc));$('afecha').addEventListener('change',acalc);
 $('aguardar').addEventListener('click',async()=>{const m=acalc(),i=num($('aini').value),f=num($('afin').value),fe=$('afecha').value||hoy();
@@ -308,9 +324,9 @@ function tablas(){
  const fs=[...new Set([...agua.map(a=>a.fecha),...bbs.map(b=>b.fecha),...rows.map(r=>r.fecha)])].sort();
  const rel=fs.map(f=>{const x=agua.find(a=>a.fecha===f),m=x?n2(x.fin-x.ini):'',g=Math.round(glpDia(f));return{Fecha:fmt(f),'Agua m3':m,'GLP gal':g||'','gal por m3':m>0&&g>0?n2(g/m):''}});
  const rc=[...recs].sort((x,y)=>x.creado-y.creado).map(r=>({Fecha:fmt(r.fecha),Hora:r.hora||'',Tanque:r.tanque,'Nivel antes %':r.antes,'Nivel despues %':r.despues,'Gal por nivel':Math.round((r.despues-r.antes)*GAL),'Gal guia':r.guia??'','Diferencia gal':r.guia!=null?Math.round(r.guia-(r.despues-r.antes)*GAL):'',Nota:r.nota||''}));
- rel.forEach((o,i)=>{const bb=bbDia(fs[i]);o['Big bags']=bb??'';o['gal por BB']=bb>0&&o['GLP gal']>0?n2(o['GLP gal']/bb):''});
- const bg=[...bbs].sort((x,y)=>(x.fecha+x.turno).localeCompare(y.fecha+y.turno)).map(b=>{const g=Math.round(glpTurno(b.fecha,b.turno));return{Fecha:fmt(b.fecha),Turno:b.turno,'Big bags':b.cant,'GLP gal':g||'','gal por BB':b.cant>0&&g>0?n2(g/b.cant):''}});
- return{'Usos GLP':u,'Agua':a,'Relacion':rel,'Recargas':rc,'Big bags':bg}}
+ rel.forEach((o,i)=>{const t=tmDia(fs[i]);o['Produccion t']=t==null?'':n2(t);o['gal por t']=t>0&&o['GLP gal']>0?n2(o['GLP gal']/t):''});
+ const bg=[...bbs].sort((x,y)=>(x.fecha+x.turno).localeCompare(y.fecha+y.turno)).map(b=>{const g=Math.round(glpTurno(b.fecha,b.turno)),t=n2(kgDe(b)/1000);return{Fecha:fmt(b.fecha),Turno:b.turno,'Big bag 907 kg':cnt(b,'bb907'),'Sacos 22.7 kg':cnt(b,'s227'),'Sacos 25 kg':cnt(b,'s25'),'Toneladas':t,'GLP gal':g||'','gal por t':t>0&&g>0?n2(g/t):''}});
+ return{'Usos GLP':u,'Agua':a,'Relacion':rel,'Recargas':rc,'Produccion':bg}}
 const tsv=l=>l.length?[Object.keys(l[0]).join('\t'),...l.map(o=>Object.values(o).join('\t'))].join('\n'):'(sin datos)';
 function cargarXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 $('excel').addEventListener('click',async()=>{const t=tablas(),m=$('emsg');
