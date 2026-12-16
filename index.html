@@ -57,6 +57,17 @@ li .t small{display:block;color:var(--mut);font-size:13px}
 li button{min-width:44px;min-height:44px;border:0;background:none;color:var(--mut);font-size:16px;cursor:pointer}
 .aviso{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
+.bbc{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.6fr);gap:10px;align-items:center;margin-top:12px}
+.bbc button{min-height:72px;border:0;border-radius:16px;font:800 26px/1 "Sofia Sans Condensed",sans-serif;cursor:pointer}
+#bmenos{background:var(--card);color:var(--ink);font-size:34px}
+#bmas{background:var(--acc);color:#fff}
+.bbc button:disabled{opacity:.35}
+.bbc div{text-align:center}#bnum{display:block;font:800 52px/1 "Sofia Sans Condensed",sans-serif}.bbc small{color:var(--mut);font-size:13px}
+#bicons{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;min-height:8px}
+#bicons svg{width:26px;height:30px}
+#rprev{margin-top:10px}#rprev svg{width:100%;max-width:340px;display:block;margin:0 auto}
+#rprev p{text-align:center;margin:4px 0 0;font:800 22px/1.2 "Sofia Sans Condensed",sans-serif}
+.lvl{transition:y .6s ease,height .6s ease}
 .tq.ok{border-color:#4ade80;animation:ok 1.2s ease 2}
 @keyframes ok{50%{background:#1f4d33}}
 .rt{grid-template-columns:repeat(4,minmax(0,1fr))}.rt .seg{min-height:52px}
@@ -103,19 +114,20 @@ td.r{font-weight:700;color:var(--acc)}
 <button id="guardar" disabled>Elige tanque y turno</button>
 <div id="msg" role="status"></div>
 <h2>Big bags por turno</h2>
-<p class="aviso">Anota cuántos big bags salieron en el turno. La app calcula los galones de GLP por big bag.</p>
+<p class="aviso">Elige el turno y toca <b>+ Big bag</b> cada vez que se llena uno. Se guarda solo.</p>
 <div class="turnos" role="group" aria-label="Turno de big bags" id="bturnos">
 <button class="seg" data-bt="1" aria-pressed="false">Turno 1</button>
 <button class="seg" data-bt="2" aria-pressed="false">Turno 2</button>
 <button class="seg" data-bt="3" aria-pressed="false">Turno 3</button>
 </div>
-<div class="dos">
-<div><label for="bcant">Big bags</label><input type="number" id="bcant" inputmode="numeric" min="0" step="1" placeholder="cantidad"></div>
-<div><label for="bfecha">Fecha</label><input type="date" id="bfecha"></div>
+<label for="bfecha">Fecha</label><input type="date" id="bfecha">
+<div class="bbc">
+<button id="bmenos" aria-label="Quitar un big bag">−</button>
+<div><span id="bnum">0</span><small>big bags</small></div>
+<button id="bmas">+ Big bag</button>
 </div>
-<div class="calc" id="bcalc"></div>
-<button id="bguardar" class="seg" style="width:100%;margin-top:10px">Guardar big bags</button>
-<div id="bmsg" role="status" class="calc"></div>
+<div id="bicons" aria-hidden="true"></div>
+<div class="calc" id="bcalc" role="status"></div>
 <div class="scroll"><table id="bbtab"></table></div>
 <h2>Recarga de GLP</h2>
 <p class="aviso">Cuando llega el camión: elige el tanque y anota el nivel antes y después (máx. 80%).</p>
@@ -129,6 +141,7 @@ td.r{font-weight:700;color:var(--acc)}
 <div><label for="rnota">Nota</label><input id="rnota" placeholder="Ej.: proveedor"></div>
 </div>
 <div class="calc" id="rcalc"></div>
+<div id="rprev"></div>
 <button id="rguardar" class="seg" style="width:100%;margin-top:10px">Guardar recarga</button>
 <div id="rmsg" role="status" class="calc"></div>
 <h3 class="sub3">Recargas del mes</h3>
@@ -223,12 +236,13 @@ $('fecha').addEventListener('change',pintar);
 let agua=[],bbs=[],bt=null;$('afecha').value=hoy();$('bfecha').value=hoy();
 const glpTurno=(f,t)=>rows.filter(r=>r.fecha===f&&String(r.turno)===String(t)&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0);
 const bbDia=f=>{const l=bbs.filter(b=>b.fecha===f);return l.length?l.reduce((s,b)=>s+b.cant,0):null};
-function bcalc(){const c=$('bcalc'),n=num($('bcant').value),f=$('bfecha').value||hoy();
- if(!bt){c.textContent='Elige el turno.';return null}
- const g=glpTurno(f,bt),ya=bbs.find(b=>b.fecha===f&&String(b.turno)===bt);
- if(n==null){c.textContent=(ya?'Ya guardado: '+ya.cant+' big bags. Si guardas, se reemplaza. ':'')+'GLP del turno '+bt+': '+Math.round(g)+' gal';return null}
- if(n<0||!Number.isInteger(n)){c.textContent='⚠ Pon un número entero.';return null}
- c.textContent='GLP del turno: '+Math.round(g)+' gal'+(n>0&&g>0?' · '+n2(g/n)+' gal por big bag':'');return n}
+const bag='<svg viewBox="0 0 26 30"><path d="M7 2h3v4h6V2h3v4h3l2 22H2L4 6h3z" fill="#e9e1d6" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 12h16" stroke="#ff4a1c" stroke-width="2"/></svg>';
+const bbAct=()=>{const f=$('bfecha').value||hoy(),x=bbs.find(b=>b.fecha===f&&String(b.turno)===bt);return x?x.cant:0};
+function bcalc(){const c=$('bcalc'),f=$('bfecha').value||hoy(),n=bt?bbAct():0;
+ $('bnum').textContent=n;$('bmas').disabled=!bt||!db;$('bmenos').disabled=!bt||!db||n<1;
+ $('bicons').innerHTML=bag.repeat(Math.min(n,60))+(n>60?'<b>+'+(n-60)+'</b>':'');
+ if(!bt){c.textContent='Primero elige el turno.';return}
+ const g=glpTurno(f,bt);c.textContent='Turno '+bt+' · GLP '+Math.round(g)+' gal'+(n>0&&g>0?' · '+n2(g/n)+' gal por big bag':'')}
 function pintarBB(){
  document.querySelectorAll('[data-bt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bt===bt));
  const l=[...bbs].sort((a,b)=>(b.fecha+b.turno).localeCompare(a.fecha+a.turno)).slice(0,15);
@@ -236,11 +250,13 @@ function pintarBB(){
   return `<tr><td>${esc(fmt(b.fecha).slice(0,5))}</td><td>${esc(b.turno)}</td><td>${esc(b.cant)}</td><td>${g?Math.round(g):'—'}</td><td class="r">${b.cant>0&&g>0?esc(n2(g/b.cant)):'—'}</td></tr>`}).join(''):'<tr><td class="aviso">Aún no hay big bags registrados.</td></tr>';
  bcalc()}
 $('bturnos').addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(b){bt=b.dataset.bt;pintarBB()}});
-$('bcant').addEventListener('input',bcalc);$('bfecha').addEventListener('change',bcalc);
-$('bguardar').addEventListener('click',async()=>{const m=$('bmsg'),n=bcalc(),f=$('bfecha').value||hoy();
- if(!db){m.textContent='Sin conexión.';return}if(!bt||n==null){m.textContent=bt?'Pon la cantidad de big bags.':'Elige el turno.';return}
- try{await db.doc('bigbags/'+f+'_'+bt).set({fecha:f,turno:bt,cant:n,creado:Date.now()});m.textContent='✔ Guardado: '+n+' big bags, turno '+bt+'.';$('bcant').value='';bt=null}
- catch(x){m.textContent='No se pudo guardar.'}pintarBB()});
+$('bfecha').addEventListener('change',bcalc);
+let cola=Promise.resolve();
+function bcambiar(d){if(!bt||!db)return;const f=$('bfecha').value||hoy(),n=Math.max(0,bbAct()+d);
+ const i=bbs.findIndex(b=>b.fecha===f&&String(b.turno)===bt),row={fecha:f,turno:bt,cant:n,creado:Date.now()};
+ if(i>=0)bbs[i]=row;else bbs.push(row);pintarBB();pintarAgua();
+ cola=cola.then(()=>db.doc('bigbags/'+f+'_'+row.turno).set(row)).catch(()=>{$('bcalc').textContent='⚠ No se pudo guardar. Toca otra vez.'})}
+$('bmas').addEventListener('click',()=>bcambiar(1));$('bmenos').addEventListener('click',()=>bcambiar(-1));
 const glpDia=f=>rows.filter(r=>r.fecha===f&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0);
 const n2=x=>Math.round(x*100)/100;
 function acalc(){const i=num($('aini').value),f=num($('afin').value),c=$('acalc');
@@ -263,7 +279,10 @@ function pintarRec(){
  const mes=hoy().slice(0,7),g=T.map(n=>recs.filter(r=>r.tanque===n&&String(r.fecha).startsWith(mes)).reduce((s,r)=>s+(r.despues-r.antes)*GAL,0)),mx=Math.max(1,...g),tot=g.reduce((a,b)=>a+b,0);
  $('rmes').innerHTML=T.map((n,i)=>`<div class="bar"><span>GLP ${n}</span><i style="width:${g[i]/mx*100}%;background:${COL[n]}"></i><span>${Math.round(g[i])}</span></div>`).join('')+`<p class="aviso">Total recibido este mes: <b>${Math.round(tot)} gal</b></p>`;
  rcalc()}
-function rcalc(){const a=num($('rantes').value),d=num($('rdesp').value),gu=num($('rguia').value),c=$('rcalc');
+function rprev(){const b=$('rprev');if(!rsel){b.innerHTML='';return}
+ const a=num($('rantes').value),d=num($('rdesp').value),ok=v=>v!=null&&v>=0&&v<=MAX,p=ok(d)?d:ok(a)?a:nivel(rsel);
+ b.innerHTML=tanque(rsel,p)+'<p>'+(ok(a)&&ok(d)&&d>a?esc(a)+'% → <span style="color:var(--acc)">'+esc(d)+'%</span> · +'+Math.round((d-a)*GAL)+' gal':p==null?'Tanque '+rsel+' sin lectura':'Tanque '+rsel+': '+esc(p)+'%')+'</p>'}
+function rcalc(){rprev();const a=num($('rantes').value),d=num($('rdesp').value),gu=num($('rguia').value),c=$('rcalc');
  if(rsel&&a==null&&d==null){const p=nivel(rsel);if(p!=null){c.textContent='Último nivel del tanque '+rsel+': '+p+'%';return null}}
  if(a==null||d==null){c.textContent='';return null}
  if(a<0||d<0||a>MAX||d>MAX){c.textContent='⚠ El nivel va de 0 a 80% (máx. 800 gal).';return null}
