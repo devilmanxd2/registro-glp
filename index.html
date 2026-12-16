@@ -242,13 +242,13 @@ $('fecha').addEventListener('change',pintar);
 ['ini','fin'].forEach(i=>$(i).addEventListener('input',()=>{calc();pintarT()}));calc();
 let agua=[],bbs=[],bt=null;$('afecha').value=hoy();$('bfecha').value=hoy();
 const glpTurno=(f,t)=>rows.filter(r=>r.fecha===f&&String(r.turno)===String(t)&&r.ini!=null&&r.fin!=null).reduce((s,r)=>s+(r.ini-r.fin)*GAL,0);
-const PR=[{k:'bb907',n:'Big bag',d:'blanco Cameron 907 kg',kg:907,u:'big bags'},{k:'s227',n:'Saco 22.7',d:'22.7 kg',kg:22.7,u:'sacos 22.7'},{k:'s25',n:'Saco 25',d:'25 kg',kg:25,u:'sacos 25'}];
-let bp='bb907';
-const cnt=(b,k)=>k==='bb907'?(b.bb907??b.cant??0):(b[k]??0);
+const PR=[{k:'bbb1000',n:'BB blanco',d:'1000 kg',kg:1000,u:'BB blancos 1000',c:'#fff'},{k:'bbc907',n:'BB Cameron',d:'907 kg',kg:907,u:'BB Cameron 907',c:'#cfe3f5'},{k:'bbb907',n:'BB blanco',d:'907 kg',kg:907,u:'BB blancos 907',c:'#fff'},{k:'s25',n:'Saco blanco',d:'25 kg',kg:25,u:'sacos blancos 25',c:'#fff',s:1},{k:'s227',n:'Saco Cameron',d:'22.7 kg',kg:22.7,u:'sacos Cameron 22.7',c:'#cfe3f5',s:1}];
+let bp='bbb1000';
+const cnt=(b,k)=>k==='bbc907'?(b.bbc907??b.bb907??b.cant??0):(b[k]??0);
 const kgDe=b=>PR.reduce((s,p)=>s+cnt(b,p.k)*p.kg,0);
 const tmDia=f=>{const l=bbs.filter(b=>b.fecha===f);return l.length?l.reduce((s,b)=>s+kgDe(b),0)/1000:null};
 const resumen=b=>PR.filter(p=>cnt(b,p.k)>0).map(p=>cnt(b,p.k)+' '+p.u).join(' + ')||'0';
-const icono=k=>k==='bb907'?'<svg viewBox="0 0 26 30"><path d="M7 2h3v4h6V2h3v4h3l2 22H2L4 6h3z" fill="#fff" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 12h16" stroke="#ff4a1c" stroke-width="2"/></svg>':'<svg viewBox="0 0 26 30"><path d="M5 4h16l2 24H3z" fill="'+(k==='s25'?'#e9d7b8':'#d9e4ef')+'" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 4l3 3h10l3-3" fill="none" stroke="#8a7f74"/></svg>';
+const icono=k=>{const p=PR.find(p=>p.k===k);return p.s?'<svg viewBox="0 0 26 30"><path d="M5 4h16l2 24H3z" fill="'+p.c+'" stroke="#8a7f74" stroke-width="1.5"/><path d="M5 4l3 3h10l3-3" fill="none" stroke="#8a7f74"/></svg>':'<svg viewBox="0 0 26 30"><path d="M7 2h3v4h6V2h3v4h3l2 22H2L4 6h3z" fill="'+p.c+'" stroke="#8a7f74" stroke-width="1.5"/>'+(p.kg===1000?'<text x="13" y="22" text-anchor="middle" font-size="8" font-weight="700" fill="#8a7f74">1t</text>':'')+'</svg>'};
 const regAct=()=>{const f=$('bfecha').value||hoy();return bbs.find(b=>b.fecha===f&&String(b.turno)===bt)};
 function bcalc(){const c=$('bcalc'),f=$('bfecha').value||hoy(),r=regAct(),n=bt&&r?cnt(r,bp):0,p=PR.find(p=>p.k===bp);
  $('bprod').innerHTML=PR.map(x=>`<button data-p="${x.k}" aria-pressed="${x.k===bp}">${x.n}<small>${x.d}</small></button>`).join('');
@@ -325,7 +325,7 @@ function tablas(){
  const rel=fs.map(f=>{const x=agua.find(a=>a.fecha===f),m=x?n2(x.fin-x.ini):'',g=Math.round(glpDia(f));return{Fecha:fmt(f),'Agua m3':m,'GLP gal':g||'','gal por m3':m>0&&g>0?n2(g/m):''}});
  const rc=[...recs].sort((x,y)=>x.creado-y.creado).map(r=>({Fecha:fmt(r.fecha),Hora:r.hora||'',Tanque:r.tanque,'Nivel antes %':r.antes,'Nivel despues %':r.despues,'Gal por nivel':Math.round((r.despues-r.antes)*GAL),'Gal guia':r.guia??'','Diferencia gal':r.guia!=null?Math.round(r.guia-(r.despues-r.antes)*GAL):'',Nota:r.nota||''}));
  rel.forEach((o,i)=>{const t=tmDia(fs[i]);o['Produccion t']=t==null?'':n2(t);o['gal por t']=t>0&&o['GLP gal']>0?n2(o['GLP gal']/t):''});
- const bg=[...bbs].sort((x,y)=>(x.fecha+x.turno).localeCompare(y.fecha+y.turno)).map(b=>{const g=Math.round(glpTurno(b.fecha,b.turno)),t=n2(kgDe(b)/1000);return{Fecha:fmt(b.fecha),Turno:b.turno,'Big bag 907 kg':cnt(b,'bb907'),'Sacos 22.7 kg':cnt(b,'s227'),'Sacos 25 kg':cnt(b,'s25'),'Toneladas':t,'GLP gal':g||'','gal por t':t>0&&g>0?n2(g/t):''}});
+ const bg=[...bbs].sort((x,y)=>(x.fecha+x.turno).localeCompare(y.fecha+y.turno)).map(b=>{const g=Math.round(glpTurno(b.fecha,b.turno)),t=n2(kgDe(b)/1000);return{Fecha:fmt(b.fecha),Turno:b.turno,...Object.fromEntries(PR.map(p=>[p.u,cnt(b,p.k)])),'Toneladas':t,'GLP gal':g||'','gal por t':t>0&&g>0?n2(g/t):''}});
  return{'Usos GLP':u,'Agua':a,'Relacion':rel,'Recargas':rc,'Produccion':bg}}
 const tsv=l=>l.length?[Object.keys(l[0]).join('\t'),...l.map(o=>Object.values(o).join('\t'))].join('\n'):'(sin datos)';
 function cargarXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
