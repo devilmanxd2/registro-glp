@@ -175,7 +175,7 @@ function calc(){const i=num($('ini').value),f=num($('fin').value),c=$('calc');
 function pintar(){
  $('tanques').innerHTML=T.map(n=>{const u=rows.filter(r=>r.tanque===n)[0],p=nivel(n);
   return `<button class="tq" data-n="${n}" aria-pressed="${sel===n}" aria-label="Tanque ${n}">${tanque(n,p)}<b>${esc(lect(p))}</b><small>${u?'Último uso '+esc(fmt(u.fecha).slice(0,5))+' · '+esc(tn(u.turno)):'sin uso'}</small></button>`}).join('');
- document.querySelectorAll('.seg').forEach(b=>b.setAttribute('aria-pressed',b.dataset.turno===turno));
+ document.querySelectorAll('[data-turno]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.turno===turno));
  const f=$('fecha').value||hoy();
  $('hoyt').textContent=f===hoy()?'Hoy por turno':'Turnos del '+fmt(f);
  [1,2,3].forEach(t=>{const u=[...new Set(rows.filter(r=>r.fecha===f&&String(r.turno)===String(t)).map(r=>r.tanque))];$('c'+t).textContent=u.length?'usó T'+u.join(', T'):'sin registro'});
@@ -192,8 +192,10 @@ function pintar(){
  const g=$('guardar');g.disabled=!(db&&sel&&turno);
  g.textContent=sel&&turno?`Guardar · Tanque ${sel} · Turno ${turno}`:sel?'Ahora elige el turno':turno?'Ahora toca un tanque':'Elige tanque y turno';
 }
-$('tanques').addEventListener('click',e=>{const b=e.target.closest('.tq');if(b){sel=+b.dataset.n;pintar()}});
-document.querySelectorAll('.seg').forEach(b=>b.addEventListener('click',()=>{turno=b.dataset.turno;pintar()}));
+$('tanques').addEventListener('click',e=>{const b=e.target.closest('.tq');if(!b)return;const n=+b.dataset.n;
+ if(n!==sel){const p=nivel(n);$('ini').value=p==null?'':p;$('fin').value='';calc()}
+ sel=n;pintar()});
+document.querySelectorAll('[data-turno]').forEach(b=>b.addEventListener('click',()=>{turno=b.dataset.turno;pintar()}));
 $('fecha').addEventListener('change',pintar);
 ['ini','fin'].forEach(i=>$(i).addEventListener('input',calc));calc();
 let agua=[];$('afecha').value=hoy();
