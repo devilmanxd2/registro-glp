@@ -112,6 +112,10 @@ td.r{font-weight:700;color:var(--acc)}
 <div class="scroll"><table id="rel"></table></div>
 <h2>Usos por tanque · últimos 30 días</h2>
 <div id="barras"></div>
+<h2>Exportar a Excel</h2>
+<p class="aviso">Descarga un Excel con 3 hojas: Usos GLP, Agua y Relación por día.</p>
+<button id="excel" class="seg" style="width:100%">Descargar Excel</button>
+<div id="emsg" role="status" class="calc"></div>
 <h2>Historial</h2>
 <ul id="hist"><li class="aviso">Cargando…</li></ul>
 </main>
@@ -183,6 +187,24 @@ $('aguardar').addEventListener('click',async()=>{const m=acalc(),i=num($('aini')
  if(m==null||!db){$('amsg').textContent=db?'Completa las dos lecturas.':'Sin conexión.';return}
  try{await db.doc('agua/'+fe).set({fecha:fe,ini:i,fin:f,creado:Date.now()});$('amsg').textContent='✔ Agua guardada para el '+fmt(fe)+'.';$('aini').value='';$('afin').value=''}
  catch(x){$('amsg').textContent='No se pudo guardar.'}});
+const enClaude=!!window.claude?.use;
+if(enClaude)$('excel').textContent='Copiar datos para Excel';
+function tablas(){
+ const u=[...rows].sort((a,b)=>(a.fecha+a.turno).localeCompare(b.fecha+b.turno)).map(r=>({Fecha:fmt(r.fecha),Turno:r.turno,Tanque:r.tanque,'Nivel inicial %':r.ini??'','Nivel final %':r.fin??'','Consumo gal':r.ini!=null&&r.fin!=null?Math.round((r.ini-r.fin)*GAL):'',Nota:r.nota||''}));
+ const a=[...agua].sort((x,y)=>x.fecha.localeCompare(y.fecha)).map(x=>({Fecha:fmt(x.fecha),'Lectura inicial m3':x.ini,'Lectura final m3':x.fin,'Agua m3':n2(x.fin-x.ini)}));
+ const fs=[...new Set([...agua.map(a=>a.fecha),...rows.map(r=>r.fecha)])].sort();
+ const rel=fs.map(f=>{const x=agua.find(a=>a.fecha===f),m=x?n2(x.fin-x.ini):'',g=Math.round(glpDia(f));return{Fecha:fmt(f),'Agua m3':m,'GLP gal':g||'','gal por m3':m>0&&g>0?n2(g/m):''}});
+ return{'Usos GLP':u,'Agua':a,'Relacion':rel}}
+const tsv=l=>l.length?[Object.keys(l[0]).join('\t'),...l.map(o=>Object.values(o).join('\t'))].join('\n'):'(sin datos)';
+function cargarXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+$('excel').addEventListener('click',async()=>{const t=tablas(),m=$('emsg');
+ if(!rows.length&&!agua.length){m.textContent='Aún no hay datos.';return}
+ if(enClaude){try{await navigator.clipboard.writeText(Object.entries(t).map(([k,v])=>k+'\n'+tsv(v)).join('\n\n'));m.textContent='✔ Copiado. Abre Excel y pega (Ctrl+V).'}catch(e){m.textContent='No se pudo copiar.'}return}
+ m.textContent='Preparando…';
+ try{await cargarXlsx();const wb=XLSX.utils.book_new();
+  for(const[k,v]of Object.entries(t)){const ws=XLSX.utils.json_to_sheet(v.length?v:[{Info:'Sin datos'}]);ws['!cols']=Object.keys(v[0]||{a:1}).map(()=>({wch:16}));XLSX.utils.book_append_sheet(wb,ws,k)}
+  XLSX.writeFile(wb,'Tanques GLP '+hoy()+'.xlsx');m.textContent='✔ Excel descargado.'}
+ catch(e){m.textContent='Sin internet para armar el Excel. Intenta otra vez.'}});
 let borrar=null;
 $('hist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
  if(borrar!==b.dataset.del){borrar=b.dataset.del;b.textContent='¿Borrar?';b.style.color='var(--acc)';return}
